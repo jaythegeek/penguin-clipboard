@@ -162,6 +162,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorised")
 
         setup_data = setup_response()
+        auth_header = f"Authorization: Bearer {setup_data.bearer_token}"
+        push_json = '{"type":"text","content":"Clipboard"}'
         html = f"""<!doctype html>
 <html lang=\"en\">
 <head>
@@ -170,49 +172,146 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
   <title>Pair Penguin Clipboard</title>
   <style>
     body {{
+      background: #f7f7fb;
+      color: #1c1c1e;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      margin: 2rem;
       line-height: 1.5;
+      margin: 0;
+      padding: 1rem;
     }}
-    code, pre {{
+    main {{ margin: 0 auto; max-width: 720px; }}
+    .card {{
+      background: white;
+      border: 1px solid #d1d1d6;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      margin: 1rem 0;
+      padding: 1rem;
+    }}
+    .copy-row {{ display: grid; gap: 0.5rem; margin: 0.75rem 0; }}
+    label {{ color: #3a3a3c; font-size: 0.9rem; font-weight: 700; }}
+    textarea {{
       background: #f2f2f7;
-      border-radius: 8px;
+      border: 1px solid #d1d1d6;
+      border-radius: 12px;
+      box-sizing: border-box;
+      color: #111;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      min-height: 3rem;
       padding: 0.75rem;
-      display: block;
-      overflow-x: auto;
+      resize: vertical;
+      width: 100%;
     }}
-    .card {{ border: 1px solid #d1d1d6; border-radius: 16px; padding: 1rem; margin: 1rem 0; }}
+    button {{
+      appearance: none;
+      background: #007aff;
+      border: 0;
+      border-radius: 12px;
+      color: white;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 0.8rem 1rem;
+      width: 100%;
+    }}
+    button.copied {{ background: #34c759; }}
+    code {{ background: #f2f2f7; border-radius: 6px; padding: 0.1rem 0.3rem; }}
+    ol {{ padding-left: 1.4rem; }}
   </style>
 </head>
 <body>
+<main>
   <h1>Penguin Clipboard</h1>
   <p>Your Linux machine is ready. Create two iOS Shortcuts using the values below.</p>
+
+  <div class=\"card\">
+    <h2>Copy these bits</h2>
+    <div class=\"copy-row\">
+      <label for=\"push-url\">Push URL, iPhone to Linux</label>
+      <textarea id=\"push-url\" readonly>{setup_data.push_url}</textarea>
+      <button type=\"button\" data-copy=\"push-url\">Copy Push URL</button>
+    </div>
+    <div class=\"copy-row\">
+      <label for=\"pull-url\">Pull URL, Linux to iPhone</label>
+      <textarea id=\"pull-url\" readonly>{setup_data.pull_url}</textarea>
+      <button type=\"button\" data-copy=\"pull-url\">Copy Pull URL</button>
+    </div>
+    <div class=\"copy-row\">
+      <label for=\"auth-header\">Header</label>
+      <textarea id=\"auth-header\" readonly>{auth_header}</textarea>
+      <button type=\"button\" data-copy=\"auth-header\">Copy Header</button>
+    </div>
+    <div class=\"copy-row\">
+      <label for=\"bearer-token\">Token only</label>
+      <textarea id=\"bearer-token\" readonly>{setup_data.bearer_token}</textarea>
+      <button type=\"button\" data-copy=\"bearer-token\">Copy Token</button>
+    </div>
+    <div class=\"copy-row\">
+      <label for=\"push-json\">Push JSON body</label>
+      <textarea id=\"push-json\" readonly>{push_json}</textarea>
+      <button type=\"button\" data-copy=\"push-json\">Copy JSON Body</button>
+    </div>
+  </div>
+
   <div class=\"card\">
     <h2>Send iPhone clipboard to Linux</h2>
     <ol>
       <li>Add <strong>Get Clipboard</strong>.</li>
       <li>Add <strong>Get Contents of URL</strong>.</li>
-      <li>URL: <code>{setup_data.push_url}</code></li>
+      <li>URL: paste <strong>Push URL</strong>.</li>
       <li>Method: <strong>POST</strong>, Request Body: <strong>JSON</strong>.</li>
-      <li>JSON: <code>{{\"type\": \"text\", \"content\": Clipboard}}</code></li>
-      <li>Header: <code>Authorization: Bearer {setup_data.bearer_token}</code></li>
+      <li>JSON keys: <code>type</code> = <code>text</code>, <code>content</code> = Clipboard.</li>
+      <li>Header: paste <strong>Authorization</strong> with the bearer token.</li>
     </ol>
   </div>
+
   <div class=\"card\">
     <h2>Pull Linux clipboard to iPhone</h2>
     <ol>
       <li>Add <strong>Get Contents of URL</strong>.</li>
-      <li>URL: <code>{setup_data.pull_url}</code></li>
+      <li>URL: paste <strong>Pull URL</strong>.</li>
       <li>Method: <strong>GET</strong>.</li>
-      <li>Header: <code>Authorization: Bearer {setup_data.bearer_token}</code></li>
+      <li>Header: paste <strong>Authorization</strong> with the bearer token.</li>
       <li>Add <strong>Get Dictionary Value</strong> for <code>content</code>.</li>
       <li>Add <strong>Copy to Clipboard</strong>.</li>
     </ol>
   </div>
+
   <p>
     Tip: bind the shortcuts to Back Tap. Nothing touches iCloud, and your MacBook
     Universal Clipboard remains unchanged.
   </p>
+</main>
+<script>
+  async function copyValue(id, button) {{
+    const field = document.getElementById(id);
+    field.focus();
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+
+    try {{
+      if (navigator.clipboard && window.isSecureContext) {{
+        await navigator.clipboard.writeText(field.value);
+      }} else {{
+        document.execCommand('copy');
+      }}
+      const original = button.textContent;
+      button.textContent = 'Copied';
+      button.classList.add('copied');
+      setTimeout(() => {{
+        button.textContent = original;
+        button.classList.remove('copied');
+      }}, 1400);
+    }} catch (error) {{
+      button.textContent = 'Select and copy manually';
+    }}
+  }}
+
+  document.querySelectorAll('button[data-copy]').forEach((button) => {{
+    button.addEventListener('click', () => copyValue(button.dataset.copy, button));
+  }});
+</script>
 </body>
 </html>"""
         return HTMLResponse(html)
