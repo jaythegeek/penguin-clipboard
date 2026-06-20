@@ -1,0 +1,45 @@
+[project]
+name = "penguin-clipboard"
+version = "0.1.0"
+description = "A secure Linux clipboard bridge for iPhone shortcuts"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Alex Jay" }]
+dependencies = [
+  "fastapi>=0.115.0",
+  "pydantic>=2.8.0",
+  "qrcode>=8.0",
+  "uvicorn>=0.30.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx>=0.27.0",
+  "pytest>=8.3.0",
+  "ruff>=0.6.0",
+  "mypy>=1.11.0",
+]
+
+[project.scripts]
+penguin-clipboard = "penguin_clipboard.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = []
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["penguin_clipboard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
